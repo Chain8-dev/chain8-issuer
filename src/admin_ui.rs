@@ -578,7 +578,7 @@ pub fn page_definition(page: &str) -> Option<AdminUiPage> {
     get,
     path = "/v1/admin/overview",
     responses(
-        (status = 200, description = "Issuer posture counters", body = serde_json::Value),
+        (status = 200, description = "Issuer posture counters", body = Vec<serde_json::Value>),
         (status = 403, description = "Caller lacks chain8:issuer:requests:read")
     ),
     security(("chain8:issuer:requests:read" = [])),
@@ -642,7 +642,7 @@ pub async fn admin_overview(
     get,
     path = "/v1/admin/requests",
     responses(
-        (status = 200, description = "Request rows", body = serde_json::Value),
+        (status = 200, description = "Request rows", body = Vec<serde_json::Value>),
         (status = 403, description = "Caller lacks chain8:issuer:requests:read")
     ),
     security(("chain8:issuer:requests:read" = [])),
@@ -698,7 +698,7 @@ pub async fn admin_requests(
     get,
     path = "/v1/admin/claims",
     responses(
-        (status = 200, description = "Claim rows", body = serde_json::Value),
+        (status = 200, description = "Claim rows", body = Vec<serde_json::Value>),
         (status = 403, description = "Caller lacks chain8:issuer:requests:read")
     ),
     security(("chain8:issuer:requests:read" = [])),
@@ -755,7 +755,7 @@ pub async fn admin_claims(
     get,
     path = "/v1/admin/funding",
     responses(
-        (status = 200, description = "Funding rows", body = serde_json::Value),
+        (status = 200, description = "Funding rows", body = Vec<serde_json::Value>),
         (status = 403, description = "Caller lacks chain8:issuer:requests:read")
     ),
     security(("chain8:issuer:requests:read" = [])),
@@ -809,7 +809,7 @@ pub async fn admin_funding(
     get,
     path = "/v1/admin/limits",
     responses(
-        (status = 200, description = "Daily limit rows", body = serde_json::Value),
+        (status = 200, description = "Daily limit rows", body = Vec<serde_json::Value>),
         (status = 403, description = "Caller lacks chain8:issuer:requests:read")
     ),
     security(("chain8:issuer:requests:read" = [])),
@@ -1126,7 +1126,7 @@ pub async fn admin_set_limit(
     get,
     path = "/v1/admin/settings",
     responses(
-        (status = 200, description = "Issuer posture rows", body = serde_json::Value),
+        (status = 200, description = "Issuer posture rows", body = Vec<serde_json::Value>),
         (status = 403, description = "Caller lacks chain8:issuer:requests:read")
     ),
     security(("chain8:issuer:requests:read" = [])),

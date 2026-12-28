@@ -23,7 +23,10 @@
             "description": "Claim rows",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
               }
             }
           },
@@ -195,7 +198,10 @@
             "description": "Funding rows",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
               }
             }
           },
@@ -223,7 +229,10 @@
             "description": "Daily limit rows",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
               }
             }
           },
@@ -334,7 +343,10 @@
             "description": "Issuer posture counters",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
               }
             }
           },
@@ -406,7 +418,10 @@
             "description": "Request rows",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
               }
             }
           },
@@ -434,7 +449,10 @@
             "description": "Issuer posture rows",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
               }
             }
           },

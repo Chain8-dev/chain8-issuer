@@ -26,4 +26,4 @@ The issuer and redemption decision surface: funding review, account controls, mi
 
 ## Full documentation
 
-See [architecture](README.md), [detailed design](DESIGN.md), [business requirements](BUSINESS.md) and the [security model](SECURITY.md). The [settlement integrity design](https://github.com/Chain8-dev/chain8/blob/main/design/settlement-integrity.md) defines the acceptance scenarios.
+See [architecture](https://github.com/Chain8-dev/chain8-issuer/blob/main/README.md), [detailed design](DESIGN.md), [business requirements](BUSINESS.md) and the [security model](SECURITY.md). The [settlement integrity design](https://github.com/Chain8-dev/chain8/blob/main/design/settlement-integrity.md) defines the acceptance scenarios.
