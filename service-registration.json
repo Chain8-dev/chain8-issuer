@@ -1,0 +1,13 @@
+{
+  "vertical": "chain8",
+  "services": [
+    {
+      "service_type": "chain8:issuer",
+      "telemetry_property": {
+        "slug": "issuer",
+        "name": "Chain8:Issuer Telemetry"
+      },
+      "exposure": "internal"
+    }
+  ]
+}
