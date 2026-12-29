@@ -136,7 +136,7 @@ The enrolled service also serves the operator surface (SDUI,
 
 | Route | Gate and behavior |
 |---|---|
-| `GET /v1/admin/ui/{page}` | `chain8:issuer:requests:read`. SDUI page definition for `overview`, `requests`, `mints/new`, `redemptions/new`, `claims`, `funding`, `limits`, `limits/new` or `settings`; an unknown page returns 404 |
+| `GET /v1/admin/ui/{*page}` | `chain8:issuer:requests:read`. SDUI page definition for `overview`, `requests`, `mints/new`, `redemptions/new`, `claims`, `funding`, `limits`, `limits/new` or `settings`; an unknown page returns 404. The route is a wildcard so nested two-segment page routes resolve |
 | `GET /v1/admin/overview` | `chain8:issuer:requests:read`. Issuance posture counters: requests per kind, open/reconciling/settled claims and verified funding |
 | `GET /v1/admin/requests`, `GET /v1/admin/claims`, `GET /v1/admin/funding`, `GET /v1/admin/limits` | `chain8:issuer:requests:read`. Intake requests, redemption claims, funding references and daily limits |
 | `GET /v1/admin/settings` | `chain8:issuer:requests:read`. Read-only posture: environment and the signing boundary |
