@@ -160,6 +160,22 @@ async fn set_tenant_context(
 }
 
 /// Map a database failure to a sanitized HTTP 500.
+/// Parse an ISO-8601 calendar day (`YYYY-MM-DD`) from a request field.
+///
+/// The SQL below binds the day to `$n::date`, so a malformed value reached
+/// Postgres and surfaced as a 500 "database error" instead of a 400 naming the
+/// field. Validate at the boundary and return the day in canonical form.
+fn parse_day(field: &str, value: &str) -> Result<String, (StatusCode, String)> {
+    chrono::NaiveDate::parse_from_str(value.trim(), "%Y-%m-%d")
+        .map(|d| d.format("%Y-%m-%d").to_string())
+        .map_err(|_| {
+            (
+                StatusCode::BAD_REQUEST,
+                format!("{field} must be a calendar day in YYYY-MM-DD form"),
+            )
+        })
+}
+
 fn err_db<E>(_: E) -> (StatusCode, String) {
     (StatusCode::INTERNAL_SERVER_ERROR, "database error".into())
 }
@@ -478,6 +494,7 @@ pub async fn set_limit(
     Json(body): Json<LimitRequest>,
 ) -> Result<Json<LimitView>, (StatusCode, String)> {
     let a = authorize(&state, &headers, "chain8:issuer:limits:write").await?;
+    let day = parse_day("day", &body.day)?;
     let mut conn = state.pool.begin().await.map_err(err_db)?;
     set_tenant_context(&mut conn, a.env_id())
         .await
@@ -487,7 +504,7 @@ pub async fn set_limit(
     )
     .bind(a.env_id())
     .bind(body.asset_id)
-    .bind(&body.day)
+    .bind(&day)
     .bind(body.limit_minor)
     .bind(&body.reason)
     .bind(body.disclosure_ref)
@@ -576,6 +593,7 @@ pub async fn project_claim(
             "currency must be three uppercase letters".into(),
         ));
     }
+    let due_day = parse_day("due_day", &body.due_day)?;
     let mut conn = state.pool.begin().await.map_err(err_db)?;
     set_tenant_context(&mut conn, a.env_id())
         .await
@@ -594,7 +612,7 @@ pub async fn project_claim(
     .bind(&body.currency)
     .bind(body.minor)
     .bind(body.fee)
-    .bind(&body.due_day)
+    .bind(&due_day)
     .bind(body.payout_ref)
     .execute(&mut *conn)
     .await
@@ -936,7 +954,7 @@ pub async fn get_limit(
 ) -> Result<Json<LimitView>, (StatusCode, String)> {
     let a = authorize(&state, &headers, "chain8:issuer:requests:read").await?;
     let asset_id = query["asset_id"].as_i64().unwrap_or(0);
-    let day = query["day"].as_str().unwrap_or("").to_string();
+    let day = parse_day("day", query["day"].as_str().unwrap_or(""))?;
     let mut conn = state.pool.begin().await.map_err(err_db)?;
     set_tenant_context(&mut conn, a.env_id())
         .await
@@ -960,4 +978,27 @@ pub async fn get_limit(
         reason: row.get("reason"),
         active: row.get("active"),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_day_accepts_a_calendar_day() {
+        assert_eq!(parse_day("day", "2026-12-29").unwrap(), "2026-12-29");
+        assert_eq!(parse_day("day", " 2026-01-05 ").unwrap(), "2026-01-05");
+    }
+
+    #[test]
+    fn parse_day_refuses_a_malformed_day_with_400() {
+        for bad in ["not-a-day", "2026-13-01", "2026-02-30", "", "2026/12/29"] {
+            let (status, message) = parse_day("day", bad).unwrap_err();
+            assert_eq!(status, StatusCode::BAD_REQUEST, "for {bad:?}");
+            assert!(
+                message.contains("day must be a calendar day"),
+                "message names the field: {message}"
+            );
+        }
+    }
 }
