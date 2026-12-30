@@ -197,7 +197,7 @@ sequenceDiagram
             P-->>I: settled or confirmed unpaid
         end
     else phase is reconciling
-        I-->>I: no second dispatch; query original terms
+        I-->>I: no second dispatch - query original terms
     end
 ```
 
