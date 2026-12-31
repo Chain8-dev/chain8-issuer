@@ -10,7 +10,7 @@ SPDX-License-Identifier: Apache-2.0
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 The issuer control surface: funded issuance, redemption decisions and payout
-reconciliation for registered stablecoin assets.
+reconciliation for registered assets.
 
 ## 1. Summary
 
