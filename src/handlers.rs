@@ -69,7 +69,7 @@ pub struct RedemptionRequest {
     pub source: i64,
     /// Beneficiary account.
     pub beneficiary: i64,
-    /// Three-letter reference currency.
+    /// Reference currency code.
     pub currency: String,
     /// Gross amount in minor units.
     pub minor: i64,
@@ -109,7 +109,7 @@ pub struct ClaimView {
     pub minor: i64,
     /// Fee units.
     pub fee: i64,
-    /// Three-letter reference currency.
+    /// Reference currency code.
     pub currency: String,
     /// Due day.
     pub due_day: String,
@@ -178,6 +178,11 @@ fn parse_day(field: &str, value: &str) -> Result<String, (StatusCode, String)> {
 
 fn err_db<E>(_: E) -> (StatusCode, String) {
     (StatusCode::INTERNAL_SERVER_ERROR, "database error".into())
+}
+
+/// Default redemption basis when a projection omits it: at par.
+fn default_payout_basis() -> String {
+    "par".into()
 }
 
 /// Authorize one issuer action after identity verification.
@@ -534,8 +539,11 @@ pub struct BurnProjection {
     pub minor: i64,
     /// Fee units.
     pub fee: i64,
-    /// Three-letter reference currency of the asset.
+    /// Reference currency code of the asset.
     pub currency: String,
+    /// Redemption basis: `par`, `nav`, `in_kind` or `none`.
+    #[serde(default = "default_payout_basis")]
+    pub payout_basis: String,
     /// Payout reference.
     pub payout_ref: i64,
     /// Deadline day.
@@ -587,10 +595,19 @@ pub async fn project_claim(
             "fee must be between zero and the gross amount".into(),
         ));
     }
-    if body.currency.len() != 3 || !body.currency.bytes().all(|b| b.is_ascii_uppercase()) {
+    if body.currency.len() < 3 || !body.currency.bytes().all(|b| b.is_ascii_uppercase()) {
         return Err((
             StatusCode::BAD_REQUEST,
-            "currency must be three uppercase letters".into(),
+            "currency must be at least three uppercase letters".into(),
+        ));
+    }
+    if !matches!(
+        body.payout_basis.as_str(),
+        "par" | "nav" | "in_kind" | "none"
+    ) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "payout_basis must be par, nav, in_kind or none".into(),
         ));
     }
     let due_day = parse_day("due_day", &body.due_day)?;
@@ -601,8 +618,8 @@ pub async fn project_claim(
     let inserted = sqlx::query(
         "INSERT INTO issuer.claims \
          (env_id, claim_id, request_id, asset_id, holder_id, environment_no, reference, source, beneficiary, \
-          currency, minor, fee, due_day, payout_ref, phase) \
-         VALUES ($1, $2, gen_random_uuid(), $3, $4, 0, $2, $4, $4, $5, $6, $7, $8::date, $9, 'ready') \
+          currency, payout_basis, minor, fee, due_day, payout_ref, phase) \
+         VALUES ($1, $2, gen_random_uuid(), $3, $4, 0, $2, $4, $4, $5, $6, $7, $8, $9::date, $10, 'ready') \
          ON CONFLICT (env_id, claim_id) DO NOTHING",
     )
     .bind(a.env_id())
@@ -610,6 +627,7 @@ pub async fn project_claim(
     .bind(body.asset_id)
     .bind(body.holder_id)
     .bind(&body.currency)
+    .bind(&body.payout_basis)
     .bind(body.minor)
     .bind(body.fee)
     .bind(&due_day)

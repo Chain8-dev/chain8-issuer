@@ -105,7 +105,7 @@ persists them in its own `issuer` schema, with tenant isolation on every table:
 | Table | Purpose and visibility |
 |---|---|
 | `issuer.requests` | Durable intake for mint and redemption, with `idempotency_key`, `payload_digest`, kind, asset, actor, payload and state; env-scoped and unique per `(env_id, kind, idempotency_key)` |
-| `issuer.claims` | Redemption claim projection: immutable terms (amount, fee, reference currency), due day, burn height, payout reference, phase and settlement reference; env-scoped and holder-scoped. Currency and fee come from the projection body, never a fixed currency |
+| `issuer.claims` | Redemption claim projection: immutable terms (amount, fee, reference currency, payout basis), due day, burn height, payout reference, phase and settlement reference; env-scoped and holder-scoped. Currency, payout basis (`par`, `nav`, `in_kind` or `none`) and fee come from the projection body, never a fixed currency |
 | `issuer.payouts` | Payout dispatch record with scheme, transfer ID, posting ID, amount, currency and status (`pending`, `posted`, `failed`, `cleared`); env-scoped |
 | `issuer.funding` | Verified or rejected bank funding evidence with posting reference and evidence JSON; env-scoped |
 | `issuer.mint_receipts` | One receipt per `(env_id, asset_id, posting_ref)` recording the committed block height; env-scoped |
@@ -157,7 +157,7 @@ caller. The SDUI data endpoints are admin-relative (`/requests`); the renderer
 prepends `/v1/admin` itself.
 | `POST /v1/funding` | `chain8:issuer:mints:write`. Records a verified or rejected bank funding reference and posting identity |
 | `POST /v1/mint-receipts` | `chain8:issuer:mints:write`. Records one receipt per asset and posting reference, reporting a replay on exact redelivery |
-| `POST /v1/claims` | `chain8:issuer:redemptions:write`. Projects a finalized burn into `issuer.claims` with its original due day, payout reference, fee and the asset's reference currency; an existing claim is returned without changing its phase |
+| `POST /v1/claims` | `chain8:issuer:redemptions:write`. Projects a finalized burn into `issuer.claims` with its original due day, payout reference, fee, payout basis and the asset's reference currency; an existing claim is returned without changing its phase. The reference currency is at least three uppercase letters; the payout basis must be `par`, `nav`, `in_kind` or `none` |
 | `POST /v1/claims/{id}/dispatch` | `chain8:issuer:redemptions:write`. Locks the claim row and moves `ready` to `reconciling` exactly once, returning the payout reference; any other phase returns 409 |
 | `POST /v1/claims/{id}/reconcile` | `chain8:issuer:redemptions:write`. Applies `settled` with a posting reference, `unpaid` back to `ready`, or `unknown` leaving the claim reconciling; a settled claim cannot reopen |
 | `POST /v1/internal/schedules/run` | `chain8:issuer:schedules:write`. Internal Cron proxy-back entry for claim dispatch and reconciliation work |

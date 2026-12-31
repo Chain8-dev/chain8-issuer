@@ -36,7 +36,9 @@ CREATE TABLE IF NOT EXISTS issuer.claims (
     reference       BIGINT NOT NULL,
     source          BIGINT NOT NULL,
     beneficiary     BIGINT NOT NULL,
-    currency        CHAR(3) NOT NULL,
+    currency        TEXT NOT NULL CHECK (char_length(currency) >= 3 AND currency = upper(currency)),
+    payout_basis    TEXT NOT NULL DEFAULT 'par'
+                    CHECK (payout_basis IN ('par', 'nav', 'in_kind', 'none')),
     minor           BIGINT NOT NULL CHECK (minor > 0),
     fee             BIGINT NOT NULL DEFAULT 0 CHECK (fee >= 0),
     due_day         DATE NOT NULL,
@@ -59,7 +61,7 @@ CREATE TABLE IF NOT EXISTS issuer.payouts (
     transfer_id     UUID,
     posting_id      UUID,
     amount          TEXT NOT NULL,
-    currency        CHAR(3) NOT NULL,
+    currency        TEXT NOT NULL CHECK (char_length(currency) >= 3 AND currency = upper(currency)),
     status          TEXT NOT NULL DEFAULT 'pending'
                     CHECK (status IN ('pending', 'posted', 'failed', 'cleared')),
     error_message   TEXT,

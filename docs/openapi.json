@@ -1178,7 +1178,7 @@
           },
           "currency": {
             "type": "string",
-            "description": "Three-letter reference currency of the asset."
+            "description": "Reference currency code of the asset."
           },
           "due_day": {
             "type": "string",
@@ -1198,6 +1198,10 @@
             "type": "integer",
             "format": "int64",
             "description": "Gross units burned."
+          },
+          "payout_basis": {
+            "type": "string",
+            "description": "Redemption basis: `par`, `nav`, `in_kind` or `none`."
           },
           "payout_ref": {
             "type": "integer",
@@ -1252,7 +1256,7 @@
           },
           "currency": {
             "type": "string",
-            "description": "Three-letter reference currency."
+            "description": "Reference currency code."
           },
           "due_day": {
             "type": "string",
@@ -1716,7 +1720,7 @@
           },
           "currency": {
             "type": "string",
-            "description": "Three-letter reference currency."
+            "description": "Reference currency code."
           },
           "due_day": {
             "type": "string",
