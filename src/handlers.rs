@@ -111,6 +111,8 @@ pub struct ClaimView {
     pub fee: i64,
     /// Reference currency code.
     pub currency: String,
+    /// The redemption basis the gross is denominated in.
+    pub payout_basis: String,
     /// Due day.
     pub due_day: String,
     /// Current lifecycle phase.
@@ -460,7 +462,7 @@ pub async fn get_claim(
         .await
         .map_err(err_db)?;
     let row = sqlx::query(
-        "SELECT claim_id, asset_id, holder_id, minor, fee, currency, to_char(due_day, 'YYYY-MM-DD') AS due_day, phase          FROM issuer.claims WHERE env_id = $1 AND claim_id = $2",
+        "SELECT claim_id, asset_id, holder_id, minor, fee, currency, payout_basis, to_char(due_day, 'YYYY-MM-DD') AS due_day, phase          FROM issuer.claims WHERE env_id = $1 AND claim_id = $2",
     )
     .bind(a.env_id())
     .bind(id)
@@ -476,6 +478,7 @@ pub async fn get_claim(
         minor: row.get("minor"),
         fee: row.get("fee"),
         currency: row.get("currency"),
+        payout_basis: row.get("payout_basis"),
         due_day: row.get("due_day"),
         phase: row.get("phase"),
     }))
@@ -570,6 +573,37 @@ pub struct ReconcileRequest {
     pub posting_ref: Option<i64>,
 }
 
+/// The declared redemption bases a claim projection may name
+/// (`design/asset-types.md` section 2).
+const PAYOUT_BASES: [&str; 4] = ["par", "nav", "in_kind", "none"];
+
+/// Validate one claim projection body: fee within the gross, the reference
+/// currency an uppercase code of at least three letters, and the payout basis
+/// one of the declared redemption bases.
+///
+/// Pure, so the intake boundary is pinned without a database.
+pub fn validate_projection(body: &BurnProjection) -> Result<(), (StatusCode, String)> {
+    if body.fee < 0 || body.fee > body.minor {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "fee must be between zero and the gross amount".into(),
+        ));
+    }
+    if body.currency.len() < 3 || !body.currency.bytes().all(|b| b.is_ascii_uppercase()) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "currency must be at least three uppercase letters".into(),
+        ));
+    }
+    if !PAYOUT_BASES.contains(&body.payout_basis.as_str()) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "payout_basis must be par, nav, in_kind or none".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Project a finalized burn into a claim with its original deadline.
 #[utoipa::path(
     post,
@@ -589,27 +623,7 @@ pub async fn project_claim(
     Json(body): Json<BurnProjection>,
 ) -> Result<(StatusCode, Json<ClaimView>), (StatusCode, String)> {
     let a = authorize(&state, &headers, "chain8:issuer:redemptions:write").await?;
-    if body.fee < 0 || body.fee > body.minor {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "fee must be between zero and the gross amount".into(),
-        ));
-    }
-    if body.currency.len() < 3 || !body.currency.bytes().all(|b| b.is_ascii_uppercase()) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "currency must be at least three uppercase letters".into(),
-        ));
-    }
-    if !matches!(
-        body.payout_basis.as_str(),
-        "par" | "nav" | "in_kind" | "none"
-    ) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "payout_basis must be par, nav, in_kind or none".into(),
-        ));
-    }
+    validate_projection(&body)?;
     let due_day = parse_day("due_day", &body.due_day)?;
     let mut conn = state.pool.begin().await.map_err(err_db)?;
     set_tenant_context(&mut conn, a.env_id())
@@ -636,7 +650,7 @@ pub async fn project_claim(
     .await
     .map_err(err_db)?;
     let row = sqlx::query(
-        "SELECT claim_id, asset_id, holder_id, minor, fee, currency, to_char(due_day, 'YYYY-MM-DD') AS due_day, phase \
+        "SELECT claim_id, asset_id, holder_id, minor, fee, currency, payout_basis, to_char(due_day, 'YYYY-MM-DD') AS due_day, phase \
          FROM issuer.claims WHERE env_id = $1 AND claim_id = $2",
     )
     .bind(a.env_id())
@@ -660,6 +674,7 @@ pub async fn project_claim(
                 minor: row.get("minor"),
                 fee: row.get("fee"),
                 currency: row.get("currency"),
+                payout_basis: row.get("payout_basis"),
                 due_day: row.get("due_day"),
                 phase,
             }),
@@ -674,6 +689,7 @@ pub async fn project_claim(
             minor: row.get("minor"),
             fee: row.get("fee"),
             currency: row.get("currency"),
+            payout_basis: row.get("payout_basis"),
             due_day: row.get("due_day"),
             phase,
         }),
@@ -1016,6 +1032,92 @@ mod tests {
             assert!(
                 message.contains("day must be a calendar day"),
                 "message names the field: {message}"
+            );
+        }
+    }
+
+    fn projection() -> BurnProjection {
+        BurnProjection {
+            claim_id: 1,
+            asset_id: 18,
+            holder_id: 1,
+            minor: 100,
+            fee: 1,
+            currency: "CAD".into(),
+            payout_basis: "par".into(),
+            payout_ref: 7,
+            due_day: "2026-12-30".into(),
+        }
+    }
+
+    #[test]
+    fn a_claim_projection_accepts_every_declared_basis() {
+        for basis in ["par", "nav", "in_kind", "none"] {
+            assert!(
+                validate_projection(&BurnProjection {
+                    payout_basis: basis.into(),
+                    ..projection()
+                })
+                .is_ok(),
+                "basis {basis} is declared"
+            );
+        }
+    }
+
+    #[test]
+    fn a_claim_projection_refuses_an_unknown_basis() {
+        for basis in ["", "PAR", "spot", "par_value"] {
+            let error = validate_projection(&BurnProjection {
+                payout_basis: basis.into(),
+                ..projection()
+            })
+            .unwrap_err();
+            assert_eq!(error.0, StatusCode::BAD_REQUEST, "for {basis:?}");
+            assert!(
+                error.1.contains("payout_basis"),
+                "names the field: {}",
+                error.1
+            );
+        }
+    }
+
+    #[test]
+    fn a_claim_projection_bounds_the_fee_against_the_gross() {
+        for (minor, fee, ok) in [
+            (100, 0, true),
+            (100, 100, true),
+            (100, 101, false),
+            (100, -1, false),
+        ] {
+            let result = validate_projection(&BurnProjection {
+                minor,
+                fee,
+                ..projection()
+            });
+            assert_eq!(result.is_ok(), ok, "minor {minor} fee {fee}");
+        }
+    }
+
+    #[test]
+    fn a_claim_projection_accepts_a_wider_reference_code() {
+        for currency in ["CAD", "USDX", "CADX"] {
+            assert!(
+                validate_projection(&BurnProjection {
+                    currency: currency.into(),
+                    ..projection()
+                })
+                .is_ok(),
+                "currency {currency} is an uppercase code"
+            );
+        }
+        for currency in ["CA", "cad", "C4D", ""] {
+            assert!(
+                validate_projection(&BurnProjection {
+                    currency: currency.into(),
+                    ..projection()
+                })
+                .is_err(),
+                "currency {currency:?} is refused"
             );
         }
     }

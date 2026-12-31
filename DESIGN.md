@@ -127,7 +127,7 @@ Shield and the named scope:
 | `POST /v1/redemptions` | `chain8:issuer:redemptions:write`. Requires `idempotency-key`; hashes the request body; inserts `issuer.requests`; returns 202 with `request_id` or 409 on a different replay |
 | `POST /v1/mints` | `chain8:issuer:mints:write`. Same durable-intake contract for a mint request |
 | `GET /v1/requests/{id}` | `chain8:issuer:requests:read`. Returns the stored request kind, asset, actor, payload, state and error code |
-| `GET /v1/claims/{id}` | `chain8:issuer:requests:read`. Returns claim terms, fee, due day and phase |
+| `GET /v1/claims/{id}` | `chain8:issuer:requests:read`. Returns claim terms, fee, the redemption basis (`par`, `nav`, `in_kind` or `none`), reference currency, due day and phase |
 | `POST /v1/daily-limits` | `chain8:issuer:limits:write`. Upserts a per-asset, per-day limit with reason and disclosure reference. A malformed `day` is a 400 naming the field, never a database 500 |
 | `GET /v1/daily-limits` | `chain8:issuer:requests:read`. Reads the recorded limit state for an asset-day, or 404 |
 
